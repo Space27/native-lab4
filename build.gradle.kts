@@ -26,7 +26,7 @@ val exampleSource = file("src/test/native/example.c")
 val exampleLibrary = layout.buildDirectory.file("native/${System.mapLibraryName("example")}").get().asFile
 val nativeAccess = "--enable-native-access=ALL-UNNAMED"
 
-val buildExample by tasks.registering(Exec::class) {
+val buildExample = tasks.register<Exec>("buildExample") {
     group = "build"
     description = "Compile the example library with Clang"
     inputs.file(exampleSource)
