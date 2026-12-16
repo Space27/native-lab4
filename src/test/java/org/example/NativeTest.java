@@ -251,4 +251,21 @@ class NativeTest {
         assertThat(mismatched.half(-2.5f))
                 .isNotCloseTo(-1.25, Offset.offset(1e-3));
     }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-42, 0, 17})
+    @DisplayName("load без имени библиотеки связывает стандартные функции C")
+    void load_shouldBindDefaultLibraryFunctions(int value) {
+        StandardLibrary std = Native.load(StandardLibrary.class);
+
+        assertThat(std.absoluteValue(value)).isEqualTo(Math.abs(value));
+        assertThat(std.getProcessId()).isPositive();
+    }
+
+    @Test
+    @DisplayName("load без имени библиотеки бросает исключение, если символа нет в libc")
+    void load_shouldThrowWhenFunctionIsMissingInDefaultLookup() {
+        assertThatThrownBy(() -> Native.load(MissingFunctionLibrary.class))
+                .isInstanceOf(IllegalStateException.class);
+    }
 }

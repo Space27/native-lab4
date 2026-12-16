@@ -40,6 +40,23 @@ public class Native {
         ));
     }
 
+    public <T> T load(Class<T> libIfc) {
+        if (libIfc == null || !libIfc.isInterface()) {
+            throw new IllegalArgumentException("Не передан интерфейс библиотеки");
+        }
+
+        Arena arena = Arena.ofAuto();
+        SymbolLookup lookup = Linker.nativeLinker().defaultLookup();
+        Map<Method, MethodHandle> bindings = bindMethods(libIfc, lookup, "libc");
+
+        return libIfc.cast(Proxy.newProxyInstance(
+                libIfc.getClassLoader(),
+                new Class<?>[]{libIfc},
+                new NativeInvocationHandler(arena, bindings)
+        ));
+    }
+
+
     private SymbolLookup openLibrary(String libraryName, Arena arena) {
         try {
             Path path = Path.of(libraryName);
