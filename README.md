@@ -211,3 +211,78 @@ calculate(2, 3.5, 4.0f) = 16.0
 - [Linker](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/foreign/Linker.html)
 - [MethodHandle](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/invoke/MethodHandle.html)
 - [Java Native Access (JNA)](https://github.com/java-native-access/jna)
+
+## Реализация
+
+Реализован Utility [Native](src/main/java/org/example/Native.java) поверх стандартного Foreign Function & Memory API.
+Позволяет по имени библиотеки и интерфейсу требуемых из неё методов получить объект, вызывающий нативный код в рантайме.
+
+## Публичный API
+
+### Класс `Native`
+
+Метод загрузки динамической библиотеки и связывания методов интерфейса:
+
+```java
+<T> T load(String lib, Class<T> libIfc)
+```
+
+* `lib` - имя системной библиотеки (например, `"libm.so.6"`, `"libc.so.6"`) или путь к файлу разделяемой библиотеки
+  (`.so`, `.dylib`, `.dll`).
+* `libIfc` - Java-интерфейс с сигнатурами нативных функций.
+* Возвращает прокси `libIfc`. Возвращаемый тип эквивалентен типу интерфейса, поэтому кастинг не требуется.
+
+Если требуются методы только стандартной библиотеки, то есть упрощенная сигнатура:
+
+```java
+<T> T load(Class<T> libIfc)
+```
+
+### Аннотация `NativeName`
+
+Аннотация метода, задающая точное имя экспортируемой C-функции. Если не указано, то берется имя метода:
+
+```java
+@NativeName("identity64")
+long identity(long value);
+```
+
+### Пример использования
+
+```java
+interface MathLibrary {
+    double sqrt(double x);
+
+    @NativeName("pow")
+    double power(double x, double y);
+}
+
+MathLibrary math = Native.load("libm.so.6", MathLibrary.class);
+double root = math.sqrt(16.0);        // 4.0
+double value = math.power(2.0, 10.0); // 1024.0
+```
+
+## Правила преобразования типов
+
+Сигнатура нативной функции строится при вызове `Native.load(...)` через `FunctionDescriptor.of(...)`.
+
+| Java-тип | Нативный тип   | `ValueLayout`                   |
+|----------|----------------|---------------------------------|
+| `int`    | `int32_t`      | `ValueLayout.JAVA_INT`          |
+| `long`   | `int64_t`      | `ValueLayout.JAVA_LONG`         |
+| `float`  | `float`        | `ValueLayout.JAVA_FLOAT`        |
+| `double` | `double`       | `ValueLayout.JAVA_DOUBLE`       |
+| `String` | `const char *` | `ValueLayout.ADDRESS`           |
+| `void`   | `void`         | - (`FunctionDescriptor.ofVoid`) |
+
+* Аргумент типа `String` кодируется в `StandardCharsets.US_ASCII` во временной `Arena.ofConfined()`, которая закрывается
+  сразу после завершения нативного вызова.
+* `void` не может быть параметром метода.
+
+## Ограничения
+
+* Нет сверки сигнатур с нативным кодом: скомпилированные C-библиотеки не содержат информации о типах параметров и возвращаемого значения. За совпадение Java-сигнатуры с реальной C-функцией отвечает пользователь; несоответствие (например, `float` вместо `double` или `long` вместо `int`) приводит к неопределенному поведению.
+* Ограничения по строкам: поддерживаются только входные аргументы `String` в кодировке ASCII без нулевого символа `\0`. Возвращать `String` из нативных функций нельзя из-за неоднозначного владения памятью на стороне C.
+* Не поддерживаются сложные типы: структуры, массивы, указатели и обёртки примитивов.
+* Ограничена кроссплатформенность Java: появляется зависимость от нативного платформозависимого кода (например, в
+  стандартной библиотеке одни и те же функции могут иметь разные названия на разных ОС).
