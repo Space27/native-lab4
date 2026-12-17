@@ -1,5 +1,6 @@
 plugins {
     application
+    id("io.freefair.lombok") version "9.8.3"
 }
 
 repositories {
@@ -15,16 +16,17 @@ application {
 }
 
 dependencies {
-    testImplementation("org.junit.jupiter:junit-jupiter-api:5.10.1")
-    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:5.10.1")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.10.1")
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation("org.assertj:assertj-core:3.27.7")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 val exampleSource = file("src/test/native/example.c")
 val exampleLibrary = layout.buildDirectory.file("native/${System.mapLibraryName("example")}").get().asFile
 val nativeAccess = "--enable-native-access=ALL-UNNAMED"
 
-val buildExample by tasks.registering(Exec::class) {
+val buildExample = tasks.register<Exec>("buildExample") {
     group = "build"
     description = "Compile the example library with Clang"
     inputs.file(exampleSource)
@@ -39,6 +41,9 @@ tasks.test {
     systemProperty("example.library", exampleLibrary.absolutePath)
     jvmArgs(nativeAccess)
     useJUnitPlatform()
+    testLogging {
+        events("passed", "skipped", "failed")
+    }
 }
 
 tasks.named<JavaExec>("run") {

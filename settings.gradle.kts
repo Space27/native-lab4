@@ -1,1 +1,1 @@
-rootProject.name = "native-template"
+rootProject.name = "native-lab4"
